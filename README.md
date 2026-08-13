@@ -22,7 +22,7 @@ In this mod there are:
 * 15 new types of consumables: **Tools**
 * Booster Packs, Enhancements, Seals, and more!
 
-## A little warning about the content
+#https://www.instagram.com/jotaket/# A little warning about the content
 
 I should mention that most of the content in this mod is based on **my own object show, "B.P.U.D."**, which I post on my Instagram (**@Jotaket**).
 
