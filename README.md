@@ -19,7 +19,7 @@ In this mod there are:
 * 3 Decks
 * 2 Vouchers
 * New Tarot and Spectral cards
-* 15 new types of consumables: **Tools**
+* 1 new type of consumable: **Tools**
 * Booster Packs, Enhancements, Seals, and more!
 
 # A little warning about the content
