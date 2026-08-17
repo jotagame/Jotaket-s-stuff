@@ -1,0 +1,123 @@
+SMODS.Atlas {
+    key = "VC_atlas",
+    path = "VC_Vouchers.png",
+    px = 71,
+    py = 95
+}
+
+SMODS.Voucher {
+    key = 'tool_voucher',
+    pos = {
+        x = 0,
+        y = 1
+    },
+    config = {
+        extra = { item_rate0 = 3 }
+    },
+    loc_txt = {
+        ['name'] = 'TOOL voucher',
+        ['text'] = {
+            [1] = '{C:inactive}TOOL{} cards are {C:spades}x3{} times',
+            [2] = 'more common on the {C:attention}shop{}'
+        },
+        ['unlock'] = {
+            [1] = 'No description'
+        }
+    },
+    cost = 10,
+    unlocked = true,
+    discovered = true,
+    atlas = 'VC_atlas',
+    loc_vars = function(self, info_queue, card)
+        return {
+            vars = {
+                self.config.extra.item_rate0
+            }
+        }
+    end,
+    redeem = function(self, card)
+        do
+            G.GAME.hr_tool_rate = G.GAME.hr_tool_rate * card.ability.extra.item_rate0
+        end
+    end
+}
+
+SMODS.Voucher {
+    key = 'downland_voucher',
+    pos = {
+        x = 0,
+        y = 0
+    },
+    soul_pos = {
+        x = 1,
+        y = 0
+    },
+
+    config = {
+        extra = {
+            numerator_0 = 1,
+            odds_0 = 5
+        }
+    },
+
+    loc_txt = {
+        ['name'] = 'DOWNLAND voucher',
+        ['text'] = {
+            [1] = '{C:green}#1# in #2#{} chance to create',
+            [2] = 'a {C:inactive}Tool{} Tag when a',
+            [3] = '{C:attention}Blind{} is selected'
+        },
+        ['unlock'] = {
+            [1] = 'No description'
+        }
+    },
+
+    cost = 10,
+    unlocked = true,
+    discovered = true,
+
+    requires = {
+        'v_tool_voucher'
+    },
+
+    atlas = 'VC_atlas',
+
+    loc_vars = function(self, info_queue, card)
+        local numerator, denominator = SMODS.get_probability_vars(
+            card,
+            self.config.extra.numerator_0,
+            self.config.extra.odds_0,
+            'v_JKS_downland_voucher'
+        )
+
+        return {
+            vars = {
+                numerator,
+                denominator
+            }
+        }
+    end,
+
+    calculate = function(self, card, context)
+
+        if context.setting_blind then
+
+            if SMODS.pseudorandom_probability(
+                card,
+                'group0',
+                card.ability.extra.numerator_0,
+                card.ability.extra.odds_0,
+                'v_JKS_downland_voucher',
+                false
+            ) then
+
+                add_tag(Tag("tag_JKS_hr_tool_tag"))
+
+                return {
+                    message = "Tool Tag!",
+                    colour = G.C.GREEN
+                }
+            end
+        end
+    end
+}
