@@ -1,0 +1,15 @@
+{
+  "id": "Jotaket_Stuff",
+  "name": "Jotaket Stuff",
+  "display_name": "Jotaket Stuff",
+  "author": ["Jotaket"],
+  "description": "la mayoria de las adiciones de este mod estan basados en mi comic/object show llamado BPUD (batallla Por Una Dimensión) veanlo en @Jotaket en insta, disfruten del mod ;)",
+  "prefix": "JKS",
+  "main_file": "main.lua",
+  "priority": 1,
+  "icon_path": "TG_concursantes.png",
+  "version": "0.5.3",
+  "dependencies": [
+        "Steamodded (>=1.0.0~BETA-1620a)"
+    ]
+}
