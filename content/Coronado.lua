@@ -157,7 +157,7 @@ SMODS.Consumable {
     cost = 0,
     unlocked = true,
     discovered = true,
-    atlas = 'CustomConsumables',
+    atlas = 'CRW_atlas',
     loc_vars = function(self, info_queue, card)
         return {
             vars = {}
