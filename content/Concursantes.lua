@@ -115,8 +115,8 @@ SMODS.Joker {
         end
     end
 }
---(PH)
-if JKS.config.place_holders then
+--un blueprint pero a los 2 lados
+
 SMODS.Joker {
     key = 'cargador',
     tags = {
@@ -139,7 +139,7 @@ SMODS.Joker {
         y = 1
     },
     cost = 0,
-    rarity = 1,
+    rarity = 3,
     blueprint_compat = true,
     eternal_compat = true,
     perishable_compat = true,
@@ -147,7 +147,7 @@ SMODS.Joker {
     discovered = true,
     atlas = 'CC_atlas'
 }
-end
+
 --(PH)
 if JKS.config.place_holders then
 SMODS.Joker {
@@ -382,19 +382,62 @@ SMODS.Joker {
     end
 }
 end
---(PH)
-if JKS.config.place_holders then
+
+
+--de aqui hasta el proximo concursante (electricidad) es SOLAMENTE el codigo de el cubo de GD, gracias claude, creo que no lo hubiera hecho solo sin el :sob:
+
+
+
+-- Modos de Cubo de GD 
+local GD_MODE_ORDER = { 'cube', 'robot', 'swing', 'wave', 'dual', 'ship', 'spider', 'ball', 'ufo' }
+local GD_MODES = {
+    cube   = { name = 'Cube',   soul = { x = 1, y = 1 }, text = { '{C:chips}+10{} Chips for every', 'card scored' } },
+    robot  = { name = 'Robot',  soul = { x = 0, y = 6 }, text = { '{C:mult}+5{} Mult for every', 'card scored' } },
+    swing  = { name = 'Swing',  soul = { x = 1, y = 6 }, text = { '{C:chips}+20{} Chips or {C:mult}+20{} Mult', '{C:inactive}(random each hand){}' } },
+    wave   = { name = 'Wave',   soul = { x = 2, y = 6 }, text = { 'Can give or take {C:money}$5{}', 'at end of round' } },
+    dual   = { name = 'Dual',   soul = { x = 3, y = 6 }, text = { '{C:attention}Halves{} the blind requirement', 'on your {C:attention}last hand{}' } },
+    ship   = { name = 'Ship',   soul = { x = 4, y = 6 }, text = { '{C:chips}+2{} permanent Chips for', 'each card scored' } },
+    spider = { name = 'Spider', soul = { x = 5, y = 6 }, text = { '{C:green}1 in 2{} chance to', '{C:attention}retrigger{} played cards' } },
+    ball   = { name = 'Ball',   soul = { x = 6, y = 6 }, text = { '{X:mult,C:white}X1.5{} Mult or {X:chips,C:white}X1.5{} Chips', '{C:inactive}(random each hand){}' } },
+    ufo    = { name = 'UFO',    soul = { x = 4, y = 5 }, text = { '{C:money}+$1{} for each', 'card scored' } },
+}
+local function gd_inject_loc()
+    if not (G and G.localization and G.localization.descriptions) then return end
+    local other = G.localization.descriptions.Other
+    if not other then return end
+    for key, m in pairs(GD_MODES) do
+        local entry = { name = m.name, text = m.text }
+        entry.name_parsed = { loc_parse_string(m.name) }
+        entry.text_parsed = {}
+        for _, line in ipairs(m.text) do
+            entry.text_parsed[#entry.text_parsed + 1] = loc_parse_string(line)
+        end
+        other['gd_mode_' .. key] = entry
+    end
+end
+gd_inject_loc()
+local gd_init_localization_ref = init_localization
+function init_localization()
+    gd_init_localization_ref()
+    gd_inject_loc()
+end
 SMODS.Joker {
     key = 'cubo_de_gd',
     tags = {
         "contestant",
         "Trabajo en Progreso"
     },
+    config = {
+        extra = {
+            mode = 'cube'
+        }
+    },
     loc_txt = {
         ['name'] = 'Cubo de GD',
         ['text'] = {
-            [1] = 'this is just a place holder',
-            [2] = 'it does literaly nothing'
+            [1] = 'changes {C:attention}hability{} when a',
+            [2] = '{C:attention}blind{} is selected',
+            [3] = '{C:inactive}[current gamemode:{} {C:attention}#1#{}{C:inactive}]{}'
         }
     },
     pos = {
@@ -405,18 +448,126 @@ SMODS.Joker {
         x = 1,
         y = 1
     },
-    cost = 0,
-    rarity = 1,
+    cost = 7,
+    rarity = 3,
     blueprint_compat = true,
     eternal_compat = true,
     perishable_compat = true,
     unlocked = true,
     discovered = true,
-    atlas = 'CC_atlas'
+    atlas = 'CC_atlas',
+    loc_vars = function(self, info_queue, card)
+        local mode = (card.ability and card.ability.extra and card.ability.extra.mode) or 'cube'
+        info_queue[#info_queue + 1] = { set = 'Other', key = 'gd_mode_' .. mode }
+        return { vars = { GD_MODES[mode].name } }
+    end,
+    set_sprites = function(self, card, front)
+        if card.ability and card.ability.extra and card.children.floating_sprite then
+            card.children.floating_sprite:set_sprite_pos(GD_MODES[card.ability.extra.mode].soul)
+        end
+    end,
+    load = function(self, card, card_table, other_card)
+        if card.children.floating_sprite then
+            card.children.floating_sprite:set_sprite_pos(GD_MODES[card.ability.extra.mode].soul)
+        end
+    end,
+    calculate = function(self, card, context)
+        local mode = card.ability.extra.mode
+        if context.setting_blind and not context.blueprint then
+            G.GAME.gd_dual_halved = nil 
+            local candidates = {}
+            for _, k in ipairs(GD_MODE_ORDER) do
+                if k ~= mode then candidates[#candidates + 1] = k end
+            end
+            local new_mode = pseudorandom_element(candidates, pseudoseed('cubo_gd_mode'))
+            card.ability.extra.mode = new_mode
+            G.E_MANAGER:add_event(Event({
+                trigger = 'after',
+                delay = 0.2,
+                func = function()
+                    if card.children.floating_sprite then
+                        card.children.floating_sprite:set_sprite_pos(GD_MODES[new_mode].soul)
+                    end
+                    card:juice_up(0.5, 0.5)
+                    play_sound('card1')
+                    return true
+                end
+            }))
+            return { message = GD_MODES[new_mode].name }
+        end
+        if context.individual and context.cardarea == G.play then
+            if mode == 'cube' then
+                return { chips = 10 }
+            elseif mode == 'robot' then
+                return { mult = 5 }
+            elseif mode == 'ufo' then
+                return { dollars = 1 }
+            elseif mode == 'ship' then
+                local c = context.other_card
+                c.ability.perma_bonus = (c.ability.perma_bonus or 0) + 2
+                return {
+                    message = localize('k_upgrade_ex'),
+                    colour = G.C.CHIPS,
+                    card = card
+                }
+            end
+        end
+        if context.repetition and context.cardarea == G.play and mode == 'spider' then
+            if pseudorandom('cubo_spider') < G.GAME.probabilities.normal / 2 then
+                return {
+                    message = localize('k_again_ex'),
+                    repetitions = 1,
+                    card = card
+                }
+            end
+        end
+        if context.joker_main then
+            if mode == 'swing' then
+                if pseudorandom('cubo_swing') < 0.5 then
+                    return { chips = 20 }
+                else
+                    return { mult = 20 }
+                end
+            elseif mode == 'ball' then
+                if pseudorandom('cubo_ball') < 0.5 then
+                    return { xmult = 1.5 }
+                else
+                    return { xchips = 1.5 }
+                end
+            end
+        end
+        if context.end_of_round and not context.individual and not context.repetition
+            and not context.game_over and mode == 'wave' then
+            if pseudorandom('cubo_wave') < 0.5 then
+                return { dollars = 5 }
+            else
+                return { dollars = -5 }
+            end
+        end
+        if context.before and mode == 'dual'
+            and G.GAME.current_round.hands_left == 0 and not G.GAME.gd_dual_halved then
+            G.GAME.gd_dual_halved = true
+            local new_chips = G.GAME.blind.chips / 2
+            if type(new_chips) == 'number' then new_chips = math.floor(new_chips) end
+            G.GAME.blind.chips = new_chips
+            G.GAME.blind.chip_text = number_format(new_chips)
+            G.E_MANAGER:add_event(Event({
+                trigger = 'after',
+                delay = 0.2,
+                func = function()
+                    G.HUD_blind:recalculate()
+                    G.GAME.blind:wiggle()
+                    return true
+                end
+            }))
+            return { message = 'Halved!' }
+        end
+    end
 }
-end
---(PH)
-if JKS.config.place_holders then
+
+
+
+--ElEcTrIcItY AaAaAaAaAaAaAAaaaAAAAaaaAAaaA<a<a<a<a>aaadsxzxachgfdcahgfcsdhga
 SMODS.Joker {
     key = 'electricidad',
     tags = {
@@ -426,8 +577,10 @@ SMODS.Joker {
     loc_txt = {
         ['name'] = 'Electricidad',
         ['text'] = {
-            [1] = 'this is just a place holder',
-            [2] = 'it does literaly nothing'
+            [1] = '{C:attention}Retriger{} the joker on',
+            [2] = 'the right {C:attention}twice{} but the',
+            [3] = 'joker on the left is {C:red}debufed{}',
+            [4] = '{C:inactive}[the left joker is needed to work]{}'
         }
     },
     pos = {
@@ -439,15 +592,56 @@ SMODS.Joker {
         y = 2
     },
     cost = 0,
-    rarity = 1,
-    blueprint_compat = true,
+    rarity = 2,
+    blueprint_compat = false,
     eternal_compat = true,
     perishable_compat = true,
     unlocked = true,
     discovered = true,
-    atlas = 'CC_atlas'
+    atlas = 'CC_atlas',
+    calculate = function(self, card, context)
+        if context.retrigger_joker_check and not context.retrigger_joker and not card.debuff then
+            local pos
+            for i, j in ipairs(G.jokers.cards) do
+                if j == card then pos = i break end
+            end
+            if pos and pos > 1 and G.jokers.cards[pos + 1] == context.other_card then
+                return {
+                    message = localize('k_again_ex'),
+                    repetitions = 2,
+                    card = card
+                }
+            end
+        end
+    end,
+    update = function(self, card, dt)
+        local source = 'electricidad_' .. tostring(card.sort_id)
+        local left = nil
+        if card.area == G.jokers and not card.debuff then
+            for i, j in ipairs(G.jokers.cards) do
+                if j == card then
+                    left = G.jokers.cards[i - 1]
+                    break
+                end
+            end
+        end
+        if card.electricidad_target ~= left then
+            if card.electricidad_target then
+                SMODS.debuff_card(card.electricidad_target, false, source)
+            end
+            if left then
+                SMODS.debuff_card(left, true, source)
+            end
+            card.electricidad_target = left
+        end
+    end,
+    remove_from_deck = function(self, card, from_debuff)
+        if card.electricidad_target then
+            SMODS.debuff_card(card.electricidad_target, false, 'electricidad_' .. tostring(card.sort_id))
+            card.electricidad_target = nil
+        end
+    end
 }
-end
 
 
 --NUEVA ALANZA:
@@ -1611,6 +1805,437 @@ SMODS.Joker {
     soul_pos = {
         x = 4,
         y = 3
+    },
+    cost = 0,
+    rarity = 1,
+    blueprint_compat = true,
+    eternal_compat = true,
+    perishable_compat = true,
+    unlocked = true,
+    discovered = true,
+    atlas = 'CC_atlas'
+}
+end
+
+--"Los Cancelados"
+--(PH)
+if JKS.config.place_holders then
+SMODS.Joker {
+    key = 'sombrero',
+    tags = {
+        "contestant",
+        "Cancelados"
+    },
+    loc_txt = {
+        ['name'] = 'Sombrero de copa',
+        ['text'] = {
+            [1] = 'this is just a place holder',
+            [2] = 'it does literaly nothing'
+        }
+    },
+    pos = {
+        x = 7,
+        y = 0
+    },
+    soul_pos = {
+        x = 8,
+        y = 0
+    },
+    cost = 0,
+    rarity = 1,
+    blueprint_compat = true,
+    eternal_compat = true,
+    perishable_compat = true,
+    unlocked = true,
+    discovered = true,
+    atlas = 'CC_atlas'
+}
+end
+--(PH)
+if JKS.config.place_holders then
+SMODS.Joker {
+    key = 'sacapunta',
+    tags = {
+        "contestant",
+        "Cancelados"
+    },
+    loc_txt = {
+        ['name'] = 'Saca Puntas',
+        ['text'] = {
+            [1] = 'this is just a place holder',
+            [2] = 'it does literaly nothing'
+        }
+    },
+    pos = {
+        x = 7,
+        y = 0
+    },
+    soul_pos = {
+        x = 7,
+        y = 1
+    },
+    cost = 0,
+    rarity = 1,
+    blueprint_compat = true,
+    eternal_compat = true,
+    perishable_compat = true,
+    unlocked = true,
+    discovered = true,
+    atlas = 'CC_atlas'
+}
+end
+--(PH)
+if JKS.config.place_holders then
+SMODS.Joker {
+    key = 'corona',
+    tags = {
+        "contestant",
+        "Cancelados"
+    },
+    loc_txt = {
+        ['name'] = 'Corona',
+        ['text'] = {
+            [1] = 'this is just a place holder',
+            [2] = 'it does literaly nothing'
+        }
+    },
+    pos = {
+        x = 7,
+        y = 0
+    },
+    soul_pos = {
+        x = 8,
+        y = 1
+    },
+    cost = 0,
+    rarity = 1,
+    blueprint_compat = true,
+    eternal_compat = true,
+    perishable_compat = true,
+    unlocked = true,
+    discovered = true,
+    atlas = 'CC_atlas'
+}
+end
+--(PH)
+if JKS.config.place_holders then
+SMODS.Joker {
+    key = 'gdtxt',
+    tags = {
+        "contestant",
+        "Cancelados"
+    },
+    loc_txt = {
+        ['name'] = 'Globo de texto',
+        ['text'] = {
+            [1] = 'this is just a place holder',
+            [2] = 'it does literaly nothing'
+        }
+    },
+    pos = {
+        x = 7,
+        y = 0
+    },
+    soul_pos = {
+        x = 7,
+        y = 2
+    },
+    cost = 0,
+    rarity = 1,
+    blueprint_compat = true,
+    eternal_compat = true,
+    perishable_compat = true,
+    unlocked = true,
+    discovered = true,
+    atlas = 'CC_atlas'
+}
+end
+--(PH)
+if JKS.config.place_holders then
+SMODS.Joker {
+    key = 'dado',
+    tags = {
+        "contestant",
+        "Cancelados"
+    },
+    loc_txt = {
+        ['name'] = 'Dado',
+        ['text'] = {
+            [1] = 'this is just a place holder',
+            [2] = 'it does literaly nothing'
+        }
+    },
+    pos = {
+        x = 7,
+        y = 0
+    },
+    soul_pos = {
+        x = 8,
+        y = 2
+    },
+    cost = 0,
+    rarity = 1,
+    blueprint_compat = true,
+    eternal_compat = true,
+    perishable_compat = true,
+    unlocked = true,
+    discovered = true,
+    atlas = 'CC_atlas'
+}
+end
+--(PH)
+if JKS.config.place_holders then
+SMODS.Joker {
+    key = 'led',
+    tags = {
+        "contestant",
+        "Cancelados"
+    },
+    loc_txt = {
+        ['name'] = 'LED',
+        ['text'] = {
+            [1] = 'this is just a place holder',
+            [2] = 'it does literaly nothing'
+        }
+    },
+    pos = {
+        x = 7,
+        y = 0
+    },
+    soul_pos = {
+        x = 7,
+        y = 3
+    },
+    cost = 0,
+    rarity = 1,
+    blueprint_compat = true,
+    eternal_compat = true,
+    perishable_compat = true,
+    unlocked = true,
+    discovered = true,
+    atlas = 'CC_atlas'
+}
+end
+--(PH)
+if JKS.config.place_holders then
+SMODS.Joker {
+    key = 'comodin',
+    tags = {
+        "contestant",
+        "Cancelados"
+    },
+    loc_txt = {
+        ['name'] = 'Comodín',
+        ['text'] = {
+            [1] = 'this is just a place holder',
+            [2] = 'it does literaly nothing'
+        }
+    },
+    pos = {
+        x = 7,
+        y = 0
+    },
+    soul_pos = {
+        x = 8,
+        y = 3
+    },
+    cost = 0,
+    rarity = 1,
+    blueprint_compat = true,
+    eternal_compat = true,
+    perishable_compat = true,
+    unlocked = true,
+    discovered = true,
+    atlas = 'CC_atlas'
+}
+end
+--(PH)
+if JKS.config.place_holders then
+SMODS.Joker {
+    key = 'caja',
+    tags = {
+        "contestant",
+        "Cancelados"
+    },
+    loc_txt = {
+        ['name'] = 'Caja',
+        ['text'] = {
+            [1] = 'this is just a place holder',
+            [2] = 'it does literaly nothing'
+        }
+    },
+    pos = {
+        x = 7,
+        y = 0
+    },
+    soul_pos = {
+        x = 7,
+        y = 4
+    },
+    cost = 0,
+    rarity = 1,
+    blueprint_compat = true,
+    eternal_compat = true,
+    perishable_compat = true,
+    unlocked = true,
+    discovered = true,
+    atlas = 'CC_atlas'
+}
+end
+--(PH)
+if JKS.config.place_holders then
+SMODS.Joker {
+    key = 'pinza',
+    tags = {
+        "contestant",
+        "Cancelados"
+    },
+    loc_txt = {
+        ['name'] = 'Pinza Caiman',
+        ['text'] = {
+            [1] = 'this is just a place holder',
+            [2] = 'it does literaly nothing'
+        }
+    },
+    pos = {
+        x = 7,
+        y = 0
+    },
+    soul_pos = {
+        x = 8,
+        y = 4
+    },
+    cost = 0,
+    rarity = 1,
+    blueprint_compat = true,
+    eternal_compat = true,
+    perishable_compat = true,
+    unlocked = true,
+    discovered = true,
+    atlas = 'CC_atlas'
+}
+end
+--(PH)
+if JKS.config.place_holders then
+SMODS.Joker {
+    key = 'neutron',
+    tags = {
+        "contestant",
+        "Cancelados"
+    },
+    loc_txt = {
+        ['name'] = 'Neutrón',
+        ['text'] = {
+            [1] = 'this is just a place holder',
+            [2] = 'it does literaly nothing'
+        }
+    },
+    pos = {
+        x = 7,
+        y = 0
+    },
+    soul_pos = {
+        x = 7,
+        y = 5
+    },
+    cost = 0,
+    rarity = 1,
+    blueprint_compat = true,
+    eternal_compat = true,
+    perishable_compat = true,
+    unlocked = true,
+    discovered = true,
+    atlas = 'CC_atlas'
+}
+end
+--(PH)
+if JKS.config.place_holders then
+SMODS.Joker {
+    key = 'tv',
+    tags = {
+        "contestant",
+        "Cancelados"
+    },
+    loc_txt = {
+        ['name'] = 'TV vieja',
+        ['text'] = {
+            [1] = 'this is just a place holder',
+            [2] = 'it does literaly nothing'
+        }
+    },
+    pos = {
+        x = 7,
+        y = 0
+    },
+    soul_pos = {
+        x = 8,
+        y = 5
+    },
+    cost = 0,
+    rarity = 1,
+    blueprint_compat = true,
+    eternal_compat = true,
+    perishable_compat = true,
+    unlocked = true,
+    discovered = true,
+    atlas = 'CC_atlas'
+}
+end
+--(PH)
+if JKS.config.place_holders then
+SMODS.Joker {
+    key = 'bateriayboton',
+    tags = {
+        "contestant",
+        "Cancelados"
+    },
+    loc_txt = {
+        ['name'] = 'Batería y Botón',
+        ['text'] = {
+            [1] = 'this is just a place holder',
+            [2] = 'it does literaly nothing'
+        }
+    },
+    pos = {
+        x = 7,
+        y = 0
+    },
+    soul_pos = {
+        x = 7,
+        y = 6
+    },
+    cost = 0,
+    rarity = 1,
+    blueprint_compat = true,
+    eternal_compat = true,
+    perishable_compat = true,
+    unlocked = true,
+    discovered = true,
+    atlas = 'CC_atlas'
+}
+end
+--(PH)
+if JKS.config.place_holders then
+SMODS.Joker {
+    key = 'opuesto',
+    tags = {
+        "contestant",
+        "Cancelados"
+    },
+    loc_txt = {
+        ['name'] = 'Opuesto',
+        ['text'] = {
+            [1] = 'this is just a place holder',
+            [2] = 'it does literaly nothing'
+        }
+    },
+    pos = {
+        x = 7,
+        y = 0
+    },
+    soul_pos = {
+        x = 8,
+        y = 6
     },
     cost = 0,
     rarity = 1,

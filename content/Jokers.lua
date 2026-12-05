@@ -16,7 +16,7 @@ SMODS.Joker {
 			"{C:mult}+#1# {}Mult why not?"
 		}
 	},
-	config = { extra = { mult = 1000 } },
+	config = { extra = { mult = 10000 } },
 	loc_vars = function(self, info_queue, card)
 		return { vars = { card.ability.extra.mult } }
 	end,
@@ -212,7 +212,7 @@ SMODS.Joker {
 SMODS.Joker {
     key = 'paperbin_dim',
     config = {
-        extra = { addchip = 5 }
+        extra = { addchip = 10 }
     },
     loc_txt = {
         ['name'] = '"Paper bin" Dimension',

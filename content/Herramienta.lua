@@ -21,8 +21,7 @@ SMODS.Atlas {
 	py = 95
 }
 
---borrando tus errores (arreglar BUG)
-if JKS.config.enable_wipntest_things then
+--borrando tus errores
 SMODS.Consumable {
     key = 'hr_errase',
     set = 'hr_tool',
@@ -41,19 +40,56 @@ SMODS.Consumable {
     unlocked = true,
     discovered = true,
     atlas = 'HR_atlas',
-    use = function(self, card, area, copier)
-        if #G.jokers.highlighted > 0 then
-            card:set_edition(nil, true)
-            card.ability.eternal = false
-            card.ability.perishable = false
-            card.ability.rental = false
-        end
-    end,
     can_use = function(self, card)
         return #G.jokers.highlighted > 0
+    end,
+    use = function(self, card, area, copier)
+        local used_card = copier or card
+        local targets = {}
+        for i = 1, #G.jokers.highlighted do
+            targets[i] = G.jokers.highlighted[i]
+        end
+        G.E_MANAGER:add_event(Event({
+            trigger = 'after',
+            delay = 0.4,
+            func = function()
+                play_sound('tarot1')
+                used_card:juice_up(0.3, 0.5)
+                return true
+            end
+        }))
+        for i = 1, #targets do
+            G.E_MANAGER:add_event(Event({
+                trigger = 'after',
+                delay = 0.15,
+                func = function()
+                    local joker = targets[i]
+                    joker:set_edition(nil, true)
+                    joker:set_seal(nil, true)
+                    for sticker_key, _ in pairs(SMODS.Stickers) do
+                        joker:remove_sticker(sticker_key)
+                    end
+                    joker.ability.eternal = false
+                    joker.ability.perishable = false
+                    joker.ability.rental = false
+                    joker.ability.pinned = false
+                    play_sound('card1')
+                    joker:juice_up(0.3, 0.3)
+                    return true
+                end
+            }))
+        end
+        G.E_MANAGER:add_event(Event({
+            trigger = 'after',
+            delay = 0.2,
+            func = function()
+                G.jokers:unhighlight_all()
+                return true
+            end
+        }))
+        delay(0.5)
     end
 }
-end
 --copiar, un gran amigo de la programacion
 SMODS.Consumable {
     key = 'hr_copiar',

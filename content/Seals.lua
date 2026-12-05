@@ -14,7 +14,7 @@ SMODS.Seal {
     },
     config = {
         extra = {
-            e_mult0 = 1.2,
+            e_mult0 = 2,
             numerator_0 = 1,
             odds_0 = 10
         }
@@ -24,7 +24,7 @@ SMODS.Seal {
         ['name'] = 'ERROR SEAL',
         ['label'] = 'ERROR SEAL',
         ['text'] = {
-            [1] = '{X:legendary,C:white}^1.2{} Mult,',
+            [1] = '{X:legendary,C:white}^2{} Mult,',
             [2] = '{C:green}1 in 10{} to {X:red,C:blue}crash{}',
             [3] = 'the game'
         }
